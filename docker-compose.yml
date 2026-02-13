@@ -1,0 +1,47 @@
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    container_name: n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      # Basic Configuration
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=admin
+      - N8N_BASIC_AUTH_PASSWORD=vaibhav962
+      
+      # Timezone
+      - GENERIC_TIMEZONE=America/Toronto
+      - TZ=America/Toronto
+      
+      # Webhook URL (change for production)
+      - WEBHOOK_URL=http://localhost:5678/
+      - WEBHOOK_TUNNEL=true
+      
+      # Execution Data
+      - EXECUTIONS_DATA_SAVE_ON_ERROR=all
+      - EXECUTIONS_DATA_SAVE_ON_SUCCESS=all
+      - EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS=true
+      
+      # Security (for production)
+      # - N8N_SECURE_COOKIE=true
+      # - N8N_PROTOCOL=https
+      # - N8N_HOST=your-domain.com
+      
+    volumes:
+      # Persist data
+      - n8n_data:/home/node/.n8n
+      # Mount your files (optional)
+      - ./workflows:/home/node/.n8n/workflows
+      - ./credentials:/home/node/.n8n/credentials
+  # ngrok:
+  #   image: ngrok/ngrok:latest
+  #   restart: always
+  #   environment:
+  #     - NGROK_AUTHTOKEN=39Q321OIrAkEPeufrg1z8ND1BRq_3v914UVQvz5znac35cbJW
+  #   command: http n8n:5678 --url=seamus-luncheonless-quellingly.ngrok-free.dev
+
+volumes:
+  n8n_data:
+    driver: local

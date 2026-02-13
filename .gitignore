@@ -1,0 +1,48 @@
+# Secrets and credentials
+Notion token.txt
+credentials/
+*.env
+.env
+.env.local
+*.key
+*.pem
+
+# Generated files
+*.pdf
+pdfs/
+outputs/
+
+# n8n runtime data
+workflows/
+.n8n/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+build/
+dist/
+*.egg-info/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Personal notes
+commands.txt
+*.txt.bak
+
+# Archives
+*.zip
+*.tar.gz
+*.rar
+
+# Executables
+*.exe
+ngrok.exe

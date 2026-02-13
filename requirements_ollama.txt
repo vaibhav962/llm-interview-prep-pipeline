@@ -1,0 +1,8 @@
+# Ollama Version - Minimal Dependencies
+# No anthropic package needed - we use Ollama locally!
+
+reportlab>=4.4.0
+requests>=2.31.0
+
+# Optional (for Notion integration)
+# notion-client>=2.0.0

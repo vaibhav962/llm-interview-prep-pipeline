@@ -1,0 +1,238 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "event": "pagedUpdatedInDatabase",
+        "databaseId": {
+          "__rl": true,
+          "value": "301dd6d0-87c4-8042-b151-c8adc3227042",
+          "mode": "list",
+          "cachedResultName": "Tracker",
+          "cachedResultUrl": "https://www.notion.so/301dd6d087c48042b151c8adc3227042"
+        }
+      },
+      "id": "19a76604-d580-4824-ba5c-a15ed864bf4b",
+      "name": "Notion Trigger",
+      "type": "n8n-nodes-base.notionTrigger",
+      "typeVersion": 1,
+      "position": [640, -464],
+      "webhookId": "notion-db-trigger",
+      "note": "Triggers when Status field changes to 'Interview'",
+      "executeOnce": false,
+      "alwaysOutputData": false,
+      "retryOnFail": false,
+      "credentials": {
+        "notionApi": {
+          "id": "3W7bi9M2UflF5SmK",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.Status }}",
+              "value2": "Interview"
+            }
+          ]
+        }
+      },
+      "id": "dfec94b7-aa36-4835-9b8d-63d29908c640",
+      "name": "Check Status = Interview",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [864, -464]
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Get the data from the node immediately preceding this one\nconst inputData = $input.first().json;\nconst responseContent = inputData.output;\n\nif (!responseContent) {\n  throw new Error(\"Gemini response is empty. Check the previous node.\");\n}\n\nlet aiResponse;\ntry {\n  // Try parsing directly (works if Gemini JSON mode is on)\n  aiResponse = (typeof responseContent === 'string') ? JSON.parse(responseContent) : responseContent;\n} catch (e) {\n  // Fallback: Strip markdown backticks or locate JSON brackets\n  const cleanJson = responseContent.replace(/```json|```/g, \"\").trim();\n  const start = cleanJson.indexOf('{');\n  const end = cleanJson.lastIndexOf('}') + 1;\n  aiResponse = JSON.parse(cleanJson.substring(start, end));\n}\n\n// 2. Reference the Notion node using the modern syntax\n// This replaces the old $node['Name'] syntax\nconst jobDetails = $(\"Check Status = Interview\").first().json;\n\nconst ensureArray = (val) => Array.isArray(val) ? val : [val];\n\nreturn {\n  json: {\n    role: jobDetails['Role / Position'],\n    company: jobDetails['Company Name'],\n    location: jobDetails.Location ? jobDetails.Location[0] : 'Toronto',\n    dateApplied: jobDetails['Date Applied'] ? jobDetails['Date Applied'].start : '2026-01-01',\n    prepContent: {\n      ...aiResponse,\n      // Ensure these specific fields are always arrays\n      likely_questions: ensureArray(aiResponse.likely_questions),\n      company_research: {\n        ...aiResponse.company_research,\n        recent_news: ensureArray(aiResponse.company_research.recent_news),\n        culture_insights: ensureArray(aiResponse.company_research.culture_insights),\n        key_values: ensureArray(aiResponse.company_research.key_values)\n      }\n    },\n    fileName: `Prep_${jobDetails['Company Name'].replace(/\\s+/g, '_')}_${new Date().getTime()}.pdf`\n  }\n};"
+      },
+      "id": "8d786031-8a70-4784-bc39-59bdc71c95a4",
+      "name": "Format Content",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [1888, -464]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5000/generate-pdf",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "job_details",
+              "value": "={{ JSON.stringify({ role: $json.role, company: $json.company, location: $json.location, date_applied: $json.dateApplied }) }}"
+            },
+            {
+              "name": "prep_content",
+              "value": "={{ JSON.stringify($json.prepContent) }}"
+            },
+            {
+              "name": "filename",
+              "value": "={{ $json.fileName }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "af08dd49-1633-4170-bbec-653389f640aa",
+      "name": "Generate PDF (Python)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [2112, -464],
+      "note": "Calls Python Flask server to generate PDF with ReportLab"
+    },
+    {
+      "parameters": {
+        "url": "={{ $node['Check Status = Interview'].json.Resume[0] }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "resumeFile"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [1088, -464],
+      "id": "962db80e-371c-45e8-a362-86c9116bf934",
+      "name": "Fetch Resume"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "=resumeFile",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [1312, -464],
+      "id": "e52ff73e-79d4-4fab-9865-7dec258d621f",
+      "name": "Read PDF"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [1536, -240],
+      "id": "04ac3cd2-f6e9-4f17-a084-899a9f37c955",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "eduDMfqp5PFp6rH4",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an expert career coach. \nGenerate interview prep in JSON format for:\nRole: {{ $node['Check Status = Interview'].json['Role / Position'] }}\nCompany: {{ $node['Check Status = Interview'].json['Company Name'] }}\nJob Description: {{ $node['Check Status = Interview'].json['Job Description'] }}\nCandidate Resume: {Candidate Resume: {{ $node['Read PDF'].json.text }}\nGenerate:1. likely_questions: Array of 8-10 questions\n2. suggested_responses: Array of 5 objects with question/response\n3. talking_points: Object with why_great_fit, achievements, questions_to_ask arrays\n4. company_research: Object with about_company, recent_news, culture_insights, key_values\n5. technical_prep: Object with key_concepts, potential_challenges, technologies_to_review.\n\nSTRICT FORMATTING RULES:\nDo NOT use markdown formatting (no double asterisks **, no underscores _).\nDo NOT bold any keywords.\nProvide raw, plain text within the JSON strings.\nReturn ONLY valid JSON.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [1536, -464],
+      "id": "2c790421-43c1-4fa8-8eaa-898685d2d273",
+      "name": "Google Gemini"
+    }
+  ],
+  "connections": {
+    "Notion Trigger": {
+      "main": [
+        [
+          {
+            "node": "Check Status = Interview",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Status = Interview": {
+      "main": [
+        [
+          {
+            "node": "Fetch Resume",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Content": {
+      "main": [
+        [
+          {
+            "node": "Generate PDF (Python)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Resume": {
+      "main": [
+        [
+          {
+            "node": "Read PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read PDF": {
+      "main": [
+        [
+          {
+            "node": "Google Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Google Gemini",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini": {
+      "main": [
+        [
+          {
+            "node": "Format Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a82fb23c379be9f264bef2f4e3fe67247521dde26849b19920d4ca724f9cc769"
+  }
+}
